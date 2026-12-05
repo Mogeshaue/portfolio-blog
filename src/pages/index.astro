@@ -8,7 +8,7 @@ import MeteorShower from "@components/MeteorShower.astro";
 import { CanvasRevealEffect } from "@/components/ui/canvas-reveal-effect";
 import { Boxes } from "@/components/ui/background-boxes";
 import VantaBackground from "@/components/ui/vanta-background";
-import DynamicBackground from "@/components/ui/dynamic-background";
+import CosmosBackground from "@components/CosmosBackground.astro";
 
 const posts = (await getCollection("blog"))
   .filter(post => !post.data.draft)
@@ -20,8 +20,8 @@ const posts = (await getCollection("blog"))
 
 <PageLayout title="Home" description={SITE.DESCRIPTION}>
 
-  <!-- Dynamic Background - Randomly changes on each refresh! -->
-  <DynamicBackground client:only="react" />
+  <!-- Cosmos Background - procedural nebula + star field -->
+  <CosmosBackground />
 
   <!-- HERO Section -->
   <section class="relative h-screen flex items-center justify-center z-20">

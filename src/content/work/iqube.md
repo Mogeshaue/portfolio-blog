@@ -1,7 +1,7 @@
 ---
 company: "iQube Innovations"
-role: "Web developer"
-dateStart: "04/02/2025"
+role: "Software developer"
+dateStart: "04/01/2025"
 dateEnd: "March 2025"
 ---
 

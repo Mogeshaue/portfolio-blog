@@ -50,5 +50,8 @@
     "three": "^0.181.1",
     "typescript": "^5.3.3",
     "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "baseline-browser-mapping": "^2.11.42"
   }
 }
