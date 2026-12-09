@@ -8,7 +8,19 @@ type Props = {
 // Get the requested entry
 const { entry } = Astro.props
 const { collection } = entry
-const { Content } = await entry.render()
+const { Content, headings } = await entry.render()
+
+// "On this page" for long posts (4+ sections): a sticky side rail on wide screens,
+// a collapsible list above the post on smaller ones.
+// Each entry knows its section (the h2 it belongs to) so the rail can expand only that section.
+let section = ""
+const toc = headings
+  .filter(h => h.depth === 2 || h.depth === 3)
+  .map(h => {
+    if (h.depth === 2) section = h.slug
+    return { ...h, section: section || h.slug }
+  })
+const showToc = headings.filter(h => h.depth === 2).length >= 4
 
 // Get the next and prev entries (modulo to wrap index)
 const items = (await getCollection(collection))
@@ -19,7 +31,33 @@ const prev = items[(index - 1 + items.length) % items.length]
 const next = items[(index + 1) % items.length]
 ---
 
-<div>
+<div class="relative">
+  {showToc && (<>
+    <aside class="toc-rail" aria-label="On this page">
+      <nav>
+        <div class="toc-title">On this page</div>
+        <ol>
+          {toc.map(h => (
+            <li data-depth={h.depth} data-section={h.section}>
+              <a href={`#${h.slug}`} data-slug={h.slug}>{h.text}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </aside>
+    <details class="toggle toc-inline">
+      <summary>On this page</summary>
+      <ol class="flex flex-col gap-1.5 pb-2 text-sm">
+        {toc.map(h => (
+          <li class={h.depth === 3 ? "pl-4" : ""}>
+            <a href={`#${h.slug}`} class="hover:text-black hover:dark:text-white blend">
+              {h.text}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </details>
+  </>)}
   <article>
     <Content/>
   </article>
@@ -56,3 +94,189 @@ const next = items[(index + 1) % items.length]
     </a>
   </div>
 </div>
+
+<script is:inline>
+  // Open any collapsed toggle that holds the linked heading (e.g. from "On this page").
+  function openLinkedSection() {
+    const id = decodeURIComponent(location.hash.slice(1))
+    const target = id && document.getElementById(id)
+    if (!target) return
+    let section = target.closest("details:not([open])")
+    if (!section) return
+    while (section) {
+      section.open = true
+      section = section.parentElement && section.parentElement.closest("details:not([open])")
+    }
+    target.scrollIntoView()
+  }
+  window.addEventListener("hashchange", openLinkedSection)
+  openLinkedSection()
+
+  // Side rail: highlight the section being read and expand only its sub-headings.
+  ;(function trackReading() {
+    const rail = document.querySelector(".toc-rail")
+    if (!rail) return
+    const nav = rail.querySelector("nav")
+    const links = [...rail.querySelectorAll("a[data-slug]")]
+    const entries = links
+      .map((link) => ({ link, item: link.parentElement, heading: document.getElementById(link.dataset.slug) }))
+      .filter((e) => e.heading)
+    let current = null
+
+    function update() {
+      // headings inside a closed toggle aren't on screen, so they can't be "current"
+      const shown = entries.filter((e) => !e.heading.closest("details:not([open])"))
+      if (!shown.length) return
+      // a heading counts as "being read" once it reaches the top third of the screen
+      const line = Math.min(innerHeight * 0.3, 260)
+      let active = shown[0]
+      for (const e of shown) {
+        if (e.heading.getBoundingClientRect().top <= line) active = e
+        else break
+      }
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) active = shown[shown.length - 1]
+      if (active === current) return
+      current = active
+
+      const section = active.item.dataset.section
+      entries.forEach((e) => {
+        e.link.classList.toggle("active", e === active)
+        e.item.classList.toggle("open", e.item.dataset.section === section)
+      })
+      // keep the highlighted entry in view when the rail itself scrolls
+      const top = active.link.offsetTop - nav.clientHeight / 3
+      if (top < nav.scrollTop || active.link.offsetTop > nav.scrollTop + nav.clientHeight - 40) {
+        nav.scrollTo({ top: Math.max(0, top), behavior: "smooth" })
+      }
+    }
+
+    let queued = false
+    const schedule = () => {
+      if (queued) return
+      queued = true
+      requestAnimationFrame(() => { queued = false; update() })
+    }
+    addEventListener("scroll", schedule, { passive: true })
+    addEventListener("resize", schedule)
+    document.addEventListener("toggle", () => { current = null; schedule() }, true)
+    update()
+  })()
+
+  // Images: an expand button in the top corner opens the image in a full-screen view.
+  // In that view, clicking the image toggles a zoomed, scrollable size when it has more detail to show.
+  ;(function expandableImages() {
+    const images = [...document.querySelectorAll("article img")]
+    if (!images.length) return
+    const ICON = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
+    const EXPAND = ICON('<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>')
+    const CLOSE = ICON('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>')
+
+    const dialog = document.createElement("dialog")
+    dialog.className = "img-dialog"
+    dialog.setAttribute("aria-label", "Expanded image")
+    dialog.innerHTML = `<div class="img-dialog-body"><figure><img alt=""><figcaption></figcaption></figure></div>
+      <button type="button" class="img-dialog-close" aria-label="Close" title="Close (Esc)">${CLOSE}</button>`
+    document.body.appendChild(dialog)
+    const body = dialog.querySelector(".img-dialog-body")
+    const big = dialog.querySelector("img")
+    const caption = dialog.querySelector("figcaption")
+    let vector = false
+
+    function layout() {
+      const w = big.naturalWidth || 800
+      const h = big.naturalHeight || 600
+      // fit the screen; diagrams are vectors, so they may grow, photos stay at most 100%
+      const fit = Math.min((innerWidth - 32) / w, (innerHeight - 120) / h, vector ? 3 : 1)
+      const zoom = Math.max(1, fit * 2)
+      const scale = dialog.classList.contains("zoomed") ? zoom : fit
+      big.style.width = `${Math.round(w * scale)}px`
+      big.style.height = `${Math.round(h * scale)}px`
+      dialog.classList.toggle("can-zoom", zoom > fit * 1.05)
+    }
+
+    function open(img) {
+      vector = /\.svg(\?|#|$)/i.test(img.currentSrc || img.src)
+      dialog.classList.remove("zoomed", "can-zoom")
+      big.classList.toggle("is-diagram", img.getAttribute("src").startsWith("/diagrams/"))
+      big.removeAttribute("style")
+      big.alt = img.alt
+      big.src = img.currentSrc || img.src
+      caption.textContent = img.alt.replace(/^Diagram:\s*/, "")
+      caption.hidden = !img.alt
+      if (big.complete && big.naturalWidth) layout()
+      document.documentElement.classList.add("img-dialog-open")
+      dialog.showModal()
+      body.scrollTo(0, 0)
+    }
+
+    big.addEventListener("load", layout)
+    addEventListener("resize", () => dialog.open && layout())
+    dialog.addEventListener("close", () => document.documentElement.classList.remove("img-dialog-open"))
+    dialog.querySelector(".img-dialog-close").addEventListener("click", () => dialog.close())
+    body.addEventListener("click", (e) => {
+      if (e.target === big) {
+        if (dialog.classList.contains("can-zoom")) { dialog.classList.toggle("zoomed"); layout() }
+      } else if (!e.target.closest("figcaption")) {
+        dialog.close() // a click on the backdrop closes
+      }
+    })
+
+    images.forEach((img) => {
+      // the image's own "open full size" link is replaced by the expand view
+      // (an image linking somewhere else keeps its link, and only the button expands it)
+      const parent = img.parentElement
+      const selfLink = parent.tagName === "A" && parent.getAttribute("href") === img.getAttribute("src")
+      const otherLink = parent.tagName === "A" && !selfLink
+      const frame = document.createElement("span")
+      frame.className = "img-frame" + (img.getAttribute("src")?.startsWith("/diagrams/") ? " is-diagram" : "")
+      const outer = selfLink || otherLink ? parent : img
+      outer.replaceWith(frame)
+      frame.appendChild(selfLink ? img : outer)
+
+      const button = document.createElement("button")
+      button.type = "button"
+      button.className = "img-expand"
+      button.setAttribute("aria-label", "Expand image")
+      button.title = "Expand"
+      button.innerHTML = EXPAND
+      button.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); open(img) })
+      frame.appendChild(button)
+      if (!otherLink) img.addEventListener("click", () => open(img))
+    })
+  })()
+</script>
+
+<script is:inline type="module">
+  // Fallback: post diagrams are Excalidraw SVGs in public/diagrams/, but a ```mermaid block
+  // is still drawn here, hand-drawn to match them, following the light/dark theme.
+  const blocks = [...document.querySelectorAll("article pre.mermaid")]
+  if (blocks.length) {
+    blocks.forEach((el) => (el.dataset.source = el.textContent))
+    const { default: mermaid } = await import("https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs")
+
+    let theme = null
+    const isShown = (el) => !el.closest("details:not([open])")
+
+    // Diagrams inside a closed toggle can't be measured, so they are drawn when it opens.
+    async function draw() {
+      const nodes = blocks.filter((el) => isShown(el) && el.dataset.theme !== theme)
+      if (!nodes.length) return
+      mermaid.initialize({ startOnLoad: false, theme, look: "handDrawn" })
+      nodes.forEach((el) => {
+        el.removeAttribute("data-processed")
+        el.textContent = el.dataset.source
+        el.dataset.theme = theme
+      })
+      await mermaid.run({ nodes, suppressErrors: true })
+    }
+
+    function refresh() {
+      theme = document.documentElement.classList.contains("dark") ? "dark" : "default"
+      draw()
+    }
+
+    refresh()
+    new MutationObserver(refresh).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+    document.addEventListener("toggle", (e) => e.target.open && draw(), true)
+  }
+</script>
