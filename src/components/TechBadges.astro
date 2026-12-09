@@ -1,0 +1,349 @@
+---
+/**
+ * TechBadges.astro
+ * Grouped grid of 3D tech badges. Each badge is built from stacked CSS layers
+ * (extruded edge, glossy face, floating logo, glare). A small script adds a
+ * flip-in reveal, an idle wave and pointer tilt; without JS (or with reduced
+ * motion) the badges rest at a fixed 3D angle.
+ * Badge data lives in src/data/tech-stack.ts.
+ */
+import { TECH_GROUPS } from "@data/tech-stack"
+
+// Edge layers between the back (-5px) and just behind the face (+5px).
+const EDGE_LAYERS = Array.from({ length: 9 }, (_, i) => ({
+  z: -5 + i * 1.125,
+  dark: 0.55 - i * 0.05,
+}))
+
+// Lighten very dark brand colours so the logo stays visible on the dark face.
+function legible(hex: string, minLuminance = 0.26): string {
+  let rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const channel = (c: number) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  const luminance = () =>
+    0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2])
+  for (let i = 0; i < 20 && luminance() < minLuminance; i++) {
+    rgb = rgb.map((c) => c + (255 - c) * 0.1)
+  }
+  return `rgb(${rgb.map(Math.round).join(" ")})`
+}
+---
+
+<section class="space-y-8" data-tech-badges>
+  <div class="space-y-1">
+    <h2 class="text-xl font-semibold text-white">Tech Stack</h2>
+    <p class="text-sm text-white/60">
+      Technologies I've used to build production applications.
+    </p>
+  </div>
+
+  {TECH_GROUPS.map((group) => (
+    <div class="space-y-4">
+      <h3 class="text-xs font-semibold uppercase tracking-[0.2em] text-white/50">
+        {group.label}
+      </h3>
+      <ul class="grid grid-cols-5 sm:grid-cols-6 gap-x-1 sm:gap-x-2 gap-y-6">
+        {group.items.map((tech) => (
+          <li class="tb" style={`--c:${tech.color};--fg:${legible(tech.color)}`}>
+            <div class="tb-scene" aria-hidden="true">
+              <div class="tb-badge">
+                {EDGE_LAYERS.map((layer) => (
+                  <span class="tb-edge" style={`--z:${layer.z}px;--dark:${layer.dark}`} />
+                ))}
+                <span class="tb-face" />
+                <span class="tb-glare" />
+                <span class="tb-icon">
+                  {tech.path ? (
+                    <svg viewBox="0 0 24 24">
+                      <path d={tech.path} />
+                    </svg>
+                  ) : (
+                    <span class="tb-mono">{tech.monogram}</span>
+                  )}
+                </span>
+              </div>
+              <span class="tb-shadow" />
+            </div>
+            <span class="tb-label">{tech.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))}
+</section>
+
+<style>
+  .tb {
+    --size: 3.4rem;
+    /* Unitless angles (deg) and lift (px); the script animates these. */
+    --rx: 12;
+    --ry: -18;
+    --lift: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.1rem;
+    touch-action: pan-y;
+  }
+
+  @media (min-width: 640px) {
+    .tb {
+      --size: 4.25rem;
+    }
+  }
+
+  .tb-scene {
+    position: relative;
+    width: var(--size);
+    height: var(--size);
+    perspective: 520px;
+  }
+
+  .tb-badge {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transform: translateZ(calc(var(--lift) * 1px)) rotateX(calc(var(--rx) * 1deg))
+      rotateY(calc(var(--ry) * 1deg));
+    will-change: transform;
+  }
+
+  .tb-badge > span {
+    position: absolute;
+    inset: 0;
+    border-radius: 24%;
+  }
+
+  /* Extruded side: stacked slices, darker towards the back. */
+  .tb-edge {
+    transform: translateZ(var(--z));
+    background:
+      linear-gradient(rgb(0 0 0 / var(--dark)), rgb(0 0 0 / var(--dark))),
+      color-mix(in srgb, var(--c) 45%, #0a0d14);
+  }
+
+  .tb-face {
+    transform: translateZ(5px);
+    background:
+      radial-gradient(120% 120% at 30% 10%, color-mix(in srgb, var(--fg) 30%, transparent), transparent 60%),
+      linear-gradient(160deg, color-mix(in srgb, var(--c) 32%, #131826), #070a12 85%);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--fg) 45%, transparent),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.28),
+      inset 0 -8px 16px rgb(0 0 0 / 0.45);
+    transition: box-shadow 0.3s ease;
+  }
+
+  .tb.is-hover .tb-face {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--fg) 75%, transparent),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.35),
+      inset 0 -8px 16px rgb(0 0 0 / 0.45),
+      0 0 28px -4px color-mix(in srgb, var(--fg) 70%, transparent);
+  }
+
+  /* Highlight that slides across the face as the badge turns. */
+  .tb-glare {
+    transform: translateZ(5.5px);
+    background: radial-gradient(
+      circle at calc(50% + var(--ry) * 1.6%) calc(45% - var(--rx) * 1.6%),
+      rgb(255 255 255 / 0.32),
+      rgb(255 255 255 / 0) 55%
+    );
+    pointer-events: none;
+  }
+
+  /* Logo floats above the face for parallax. */
+  .tb-icon {
+    display: grid;
+    place-items: center;
+    transform: translateZ(13px);
+    pointer-events: none;
+  }
+
+  .tb-icon svg {
+    width: 46%;
+    height: 46%;
+    fill: var(--fg);
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--fg) 55%, transparent));
+  }
+
+  .tb-mono {
+    font-size: calc(var(--size) * 0.42);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--fg);
+    text-shadow: 0 0 8px color-mix(in srgb, var(--fg) 60%, transparent);
+  }
+
+  .tb-shadow {
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    bottom: -14px;
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--fg) 40%, rgb(0 0 0 / 0.7)),
+      transparent
+    );
+    opacity: calc(0.75 - var(--lift) * 0.025);
+    transform: scale(calc(1 - var(--lift) * 0.012));
+    filter: blur(2px);
+    pointer-events: none;
+  }
+
+  .tb-label {
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    text-align: center;
+    color: rgb(255 255 255 / 0.7);
+    transition: color 0.2s ease;
+  }
+
+  @media (min-width: 640px) {
+    .tb-label {
+      font-size: 0.75rem;
+    }
+  }
+
+  .tb.is-hover .tb-label {
+    color: #fff;
+  }
+</style>
+
+<script>
+  type Badge = {
+    item: HTMLElement
+    scene: HTMLElement
+    index: number
+    rx: number
+    ry: number
+    lift: number
+    opacity: number
+    hover: boolean
+    targetRx: number
+    targetRy: number
+    revealAt: number
+  }
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+  document.querySelectorAll<HTMLElement>("[data-tech-badges]").forEach((root) => {
+    if (!reducedMotion) initBadges(root)
+  })
+
+  function initBadges(root: HTMLElement) {
+    const badges: Badge[] = [...root.querySelectorAll<HTMLElement>(".tb")].map((item, index) => ({
+      item,
+      scene: item.querySelector<HTMLElement>(".tb-scene")!,
+      index,
+      rx: 0,
+      ry: -100,
+      lift: 0,
+      opacity: 0,
+      hover: false,
+      targetRx: 0,
+      targetRy: 0,
+      revealAt: Infinity,
+    }))
+
+    for (const b of badges) {
+      b.item.style.opacity = "0"
+      apply(b)
+
+      b.item.addEventListener("pointerenter", () => {
+        b.hover = true
+        b.item.classList.add("is-hover")
+      })
+      b.item.addEventListener("pointermove", (e) => {
+        const r = b.scene.getBoundingClientRect()
+        const px = Math.max(-0.5, Math.min(0.5, (e.clientX - r.left) / r.width - 0.5))
+        const py = Math.max(-0.5, Math.min(0.5, (e.clientY - r.top) / r.height - 0.5))
+        // The side under the pointer is pressed back.
+        b.targetRx = -py * 40
+        b.targetRy = px * 40
+      })
+      b.item.addEventListener("pointerleave", () => {
+        b.hover = false
+        b.item.classList.remove("is-hover")
+      })
+    }
+
+    let raf = 0
+    let last = 0
+    let revealed = false
+
+    function apply(b: Badge) {
+      b.item.style.setProperty("--rx", b.rx.toFixed(2))
+      b.item.style.setProperty("--ry", b.ry.toFixed(2))
+      b.item.style.setProperty("--lift", b.lift.toFixed(2))
+    }
+
+    function frame(now: number) {
+      const dt = Math.min((now - last) / 1000, 0.05)
+      last = now
+      const t = now / 1000
+      const ease = 1 - Math.exp(-dt * 7)
+
+      for (const b of badges) {
+        let rx: number
+        let ry: number
+        let lift: number
+
+        if (now < b.revealAt) {
+          rx = 0
+          ry = -100
+          lift = 0
+        } else if (b.hover) {
+          rx = b.targetRx
+          ry = b.targetRy
+          lift = 16
+        } else {
+          // Idle: a slow wave that rolls through the grid.
+          const phase = b.index * 0.45
+          rx = 10 + Math.sin(t * 0.9 + phase) * 8
+          ry = -12 + Math.sin(t * 0.6 + phase * 1.3) * 18
+          lift = 0
+        }
+
+        b.rx += (rx - b.rx) * ease
+        b.ry += (ry - b.ry) * ease
+        b.lift += (lift - b.lift) * ease
+        apply(b)
+
+        if (now >= b.revealAt && b.opacity < 1) {
+          b.opacity = Math.min(1, b.opacity + dt * 3)
+          b.item.style.opacity = b.opacity >= 1 ? "" : b.opacity.toFixed(3)
+        }
+      }
+
+      raf = requestAnimationFrame(frame)
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          if (!revealed) {
+            revealed = true
+            const start = performance.now()
+            badges.forEach((b) => (b.revealAt = start + b.index * 55))
+          }
+          if (!raf) {
+            last = performance.now()
+            raf = requestAnimationFrame(frame)
+          }
+        } else if (raf) {
+          cancelAnimationFrame(raf)
+          raf = 0
+        }
+      },
+      { threshold: 0.1 },
+    )
+    observer.observe(root)
+  }
+</script>

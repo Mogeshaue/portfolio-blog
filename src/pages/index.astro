@@ -9,6 +9,7 @@ import { CanvasRevealEffect } from "@/components/ui/canvas-reveal-effect";
 import { Boxes } from "@/components/ui/background-boxes";
 import VantaBackground from "@/components/ui/vanta-background";
 import CosmosBackground from "@components/CosmosBackground.astro";
+import TechBadges from "@components/TechBadges.astro";
 
 const posts = (await getCollection("blog"))
   .filter(post => !post.data.draft)
@@ -59,6 +60,9 @@ const posts = (await getCollection("blog"))
 <p class="text-white"><strong>What I've done:</strong> Broken into web and Android apps by exploiting auth flaws, IPC bugs, and pulling sensitive data with Frida and custom hooks.</p>
         <p class="text-white"><strong>Currently:</strong> I'm sharpening my skills, contributing to the infosec community, and solving increasingly advanced CTF challenges.</p>
       </section>
+
+      <!-- Tech Stack Section (3D badges) -->
+      <TechBadges />
 
       <!-- Blog Section -->
       <section class="space-y-4">
