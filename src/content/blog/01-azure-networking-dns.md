@@ -16,10 +16,7 @@ draft: false
 
 For a few weeks, our staging environment had a strange habit. You opened our voice agent console and the agents list was empty. Or the "Create agent" page loaded with nothing in the model dropdown. You pressed refresh, and everything was there.
 
-<!--
-TODO(human): In 3 to 5 sentences, tell the reader what you suspected first and why. (We first blamed the browser cache, then Redis. What made you doubt them?) Write it in your own voice. This is the paragraph that makes the post feel lived-in.
-Hidden from the published page until written: replace this whole comment with the paragraph.
--->
+Our first suspect was the browser cache. A refresh fixed the page, and that is usually what stale cached data looks like. Our second suspect was Redis, which sits between our app and some of its data. Neither one fit. A cache keeps giving the same stale answer until it expires, but here an empty page and a full page could come back seconds apart for the same request.
 
 The logs told a clearer story than the screen. Some of the calls from our backend to the database (Azure Cosmos DB) were failing with this:
 
