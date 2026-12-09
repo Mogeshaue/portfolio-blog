@@ -26,12 +26,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out this site
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: site
 
       - name: Check out Blogs-dev
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: Mogeshaue/Blogs-dev
           path: blogs

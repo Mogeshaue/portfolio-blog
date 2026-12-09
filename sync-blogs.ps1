@@ -1,38 +1,43 @@
 # Blog Sync Script
-# This script syncs blog posts from the Blogs-dev repository
+# Copies published posts and diagrams from your local Blogs-dev clone into this site,
+# so `npm run dev` shows them. The live site is synced by .github/workflows/sync-blogs.yml.
 
 $blogsDevPath = "c:\Users\mokes\iQube-Projects\portfolio\Blogs-dev"
 $portfolioPath = "c:\Users\mokes\iQube-Projects\portfolio\Astro-template"
 
-Write-Host "🔄 Syncing blogs from Blogs-dev repository..." -ForegroundColor Cyan
+Write-Host "Syncing blogs from Blogs-dev..." -ForegroundColor Cyan
 
-# Check if Blogs-dev exists
+# Clone Blogs-dev next to this site if it isn't there yet
 if (!(Test-Path $blogsDevPath)) {
-    Write-Host "❌ Blogs-dev repository not found. Cloning..." -ForegroundColor Yellow
-    Set-Location "c:\Users\mokes\iQube-Projects\portfolio"
-    git clone https://github.com/Mogeshaue/Blogs-dev.git
+    Write-Host "Blogs-dev not found. Cloning..." -ForegroundColor Yellow
+    git clone https://github.com/Mogeshaue/Blogs-dev.git $blogsDevPath
 }
 
 # Pull latest changes from Blogs-dev
-Write-Host "📥 Pulling latest blogs..." -ForegroundColor Cyan
-Set-Location $blogsDevPath
-git pull
+Write-Host "Pulling latest posts..." -ForegroundColor Cyan
+git -C $blogsDevPath pull
 
-# Copy blog posts (excluding drafts)
-Write-Host "📋 Copying blog posts..." -ForegroundColor Cyan
-$blogSource = "$blogsDevPath\src\content\blog\*"
+# Posts are either <slug>.md files or <slug>\index.md folders; drafts are skipped
+Write-Host "Copying posts..." -ForegroundColor Cyan
 $blogDest = "$portfolioPath\src\content\blog\"
-
-Get-ChildItem -Path "$blogsDevPath\src\content\blog" -Directory | ForEach-Object {
+Get-ChildItem -Path "$blogsDevPath\src\content\blog" | ForEach-Object {
     if ($_.Name -ne "drafts") {
-        Write-Host "  ✓ Copying $($_.Name)..." -ForegroundColor Green
+        Write-Host "  $($_.Name)" -ForegroundColor Green
         Copy-Item -Path $_.FullName -Destination $blogDest -Recurse -Force
     }
 }
 
-Write-Host "✅ Blog sync complete!" -ForegroundColor Green
-Write-Host ""
-Write-Host "📊 Blog posts in portfolio:" -ForegroundColor Cyan
-Get-ChildItem -Path "$portfolioPath\src\content\blog" | Select-Object Name | Format-Table
+# Diagrams, one folder per post
+Write-Host "Copying diagrams..." -ForegroundColor Cyan
+$diagramDest = "$portfolioPath\public\diagrams\"
+New-Item -ItemType Directory -Force $diagramDest | Out-Null
+if (Test-Path "$blogsDevPath\public\diagrams") {
+    Get-ChildItem -Path "$blogsDevPath\public\diagrams" -Directory | ForEach-Object {
+        Copy-Item -Path $_.FullName -Destination $diagramDest -Recurse -Force
+    }
+}
 
-Set-Location $portfolioPath
+Write-Host "Blog sync complete." -ForegroundColor Green
+Write-Host ""
+Write-Host "Blog posts in portfolio:" -ForegroundColor Cyan
+Get-ChildItem -Path "$portfolioPath\src\content\blog" | Select-Object Name | Format-Table
