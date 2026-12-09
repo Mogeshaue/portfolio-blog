@@ -1,12 +1,15 @@
 ---
 company: "iQube Innovations"
-role: "Pentester"
-dateStart: "08/01/2023"
-dateEnd: "Now"
+role: "Software Developer"
+dateStart: "2025-01-04"
+dateEnd: "2025-03-31"
 ---
 
-As part of [iQube](https://iqubekct.ac.in) Innovations, I gained live pentesting experience, handled internal network security projects, and contributed to securing server infrastructure. This role enabled me to translate theoretical knowledge into real-world applications.
+**[Yugam](https://yugam.in)**
 
-- Conducted vulnerability assessments and infrastructure hardening.
-- Collaborated on internal red-teaming efforts and firewall configurations.
-- Supported secure deployment of student-run services and forums.
+Stack: HTMX, Razorpay
+
+- Contributed to the fest platform used by 10,000+ participants across 100+ events, enabling secure QR-based validation.
+- Worked with the backend team to improve caching and database performance, resulting in a 40% performance boost and zero downtime during peak traffic.
+- Assisted in migrating payment operations to Razorpay, saving organizers ₹2,00,000 in transaction fees.
+- Collaborated on automating certificate generation and pricing workflows to reduce manual effort for administrators.

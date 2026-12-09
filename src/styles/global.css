@@ -2,10 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-:root{
-  --copy-btn-margin:10px;
-}
-
 @layer base {
   @font-face {
     font-family: "Atkinson";
@@ -71,6 +67,10 @@ article {
   @apply prose dark:prose-invert max-w-full pb-12;
 }
 
+article > :first-child {
+  margin-top: 0;
+}
+
 .page-heading {
   @apply font-semibold text-black dark:text-white;
 }
@@ -106,6 +106,240 @@ article img {
   padding-bottom: 20px;
   display: block;
   margin: 0 auto;
+}
+
+/**
+ * TOGGLE SECTIONS
+ * <details><summary>…</summary> … </details> inside a post,
+ * and the "On this page" list (details.toggle).
+ */
+article details,
+details.toggle {
+  @apply my-6 rounded-lg border border-black/15 dark:border-white/20 px-4;
+}
+
+article details > summary,
+details.toggle > summary {
+  @apply flex cursor-pointer select-none items-center gap-3 py-3 font-semibold text-black dark:text-white;
+  list-style: none;
+}
+
+article details > summary::-webkit-details-marker,
+details.toggle > summary::-webkit-details-marker {
+  display: none;
+}
+
+article details > summary::before,
+details.toggle > summary::before {
+  content: "";
+  @apply size-2 shrink-0 border-b-2 border-r-2 border-current -rotate-45 transition-transform duration-300 ease-in-out;
+}
+
+article details[open] > summary::before,
+details.toggle[open] > summary::before {
+  @apply rotate-45;
+}
+
+article details[open] > summary,
+details.toggle[open] > summary {
+  @apply mb-3 border-b border-black/10 dark:border-white/10;
+}
+
+article details[open],
+details.toggle[open] {
+  @apply pb-2;
+}
+
+/**
+ * EXCALIDRAW DIAGRAMS (public/diagrams/<post>/*.svg)
+ * Exported light; dark mode inverts them the way Excalidraw's own dark mode does.
+ * On wide screens a wide diagram may extend past the text column to stay readable.
+ */
+article img[src^="/diagrams/"]:not(.img-frame > img),
+article .img-frame.is-diagram {
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-left: 0;
+  margin-right: 0;
+  max-width: min(1000px, calc(100vw - 2.5rem));
+}
+
+html.dark article img[src^="/diagrams/"],
+html.dark .img-dialog img.is-diagram {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
+/**
+ * IMAGE EXPAND (script in ArticleBottomLayout)
+ * Each post image sits in a frame with an expand button in its top corner;
+ * the button (or the image) opens it in a full-screen dialog.
+ */
+article .img-frame {
+  @apply relative mx-auto my-6 block w-fit max-w-full;
+}
+
+article .img-frame > img {
+  @apply m-0 max-w-full cursor-zoom-in p-0;
+}
+
+.img-expand,
+.img-dialog-close {
+  @apply flex size-8 items-center justify-center rounded-md border border-black/15 bg-white text-black/70 transition-colors hover:bg-black/5 hover:text-black dark:border-white/20 dark:bg-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white;
+}
+
+.img-expand {
+  @apply absolute right-2 top-2 opacity-80 hover:opacity-100;
+}
+
+.img-expand svg,
+.img-dialog-close svg {
+  @apply size-4;
+}
+
+html.img-dialog-open {
+  overflow: hidden;
+}
+
+.img-dialog {
+  @apply m-0 h-full max-h-none w-full max-w-none bg-transparent p-0;
+}
+
+.img-dialog::backdrop {
+  background: rgb(0 0 0 / 0.85);
+}
+
+.img-dialog-body {
+  @apply flex h-full w-full overflow-auto px-4 pb-6 pt-16;
+}
+
+.img-dialog figure {
+  @apply m-auto;
+}
+
+.img-dialog img {
+  @apply mx-auto block max-h-none max-w-none rounded-lg;
+}
+
+.img-dialog img.is-diagram {
+  @apply bg-white p-4;
+}
+
+.img-dialog.can-zoom img {
+  @apply cursor-zoom-in;
+}
+
+.img-dialog.zoomed img {
+  @apply cursor-zoom-out;
+}
+
+.img-dialog figcaption {
+  @apply mt-3 text-center text-sm text-white/70;
+}
+
+.img-dialog-close {
+  @apply fixed right-4 top-4;
+}
+
+/** Fallback for ```mermaid blocks (drawn by the script in ArticleBottomLayout) */
+article pre.mermaid {
+  @apply flex justify-center bg-transparent p-0 text-sm text-black/60 dark:text-white/60;
+}
+
+/** Blockquotes are used as callouts ("Who this is for", "TL;DR"): a quiet card, no quote marks */
+article blockquote {
+  @apply rounded-r-lg border-l-2 border-black/20 bg-black/[0.03] px-5 py-3 font-normal not-italic text-black/75 dark:border-white/25 dark:bg-white/[0.04] dark:text-white/75;
+}
+
+article blockquote p {
+  @apply my-0;
+}
+
+article blockquote p + p,
+article blockquote p + ul,
+article blockquote ul + p {
+  @apply mt-3;
+}
+
+article blockquote p:first-of-type::before,
+article blockquote p:last-of-type::after {
+  content: none;
+}
+
+/** Jumping to a heading leaves room for the fixed header */
+article :is(h2, h3, h4) {
+  scroll-margin-top: 6rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/**
+ * ON THIS PAGE
+ * Wide screens: a sticky rail in the left margin that follows the reader (script in ArticleBottomLayout).
+ * Smaller screens: a collapsible list above the post.
+ */
+details.toc-inline {
+  @apply mb-10 mt-0;
+}
+
+.toc-rail {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .toc-rail {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    margin-right: 2rem;
+    width: min(17rem, calc((100vw - 48rem) / 2 - 3rem));
+  }
+
+  details.toc-inline {
+    display: none;
+  }
+}
+
+.toc-rail nav {
+  position: sticky;
+  top: 6rem;
+  max-height: calc(100vh - 8rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.toc-title {
+  @apply mb-4 text-sm font-semibold uppercase tracking-wider text-black/55 dark:text-white/55;
+}
+
+.toc-rail ol {
+  @apply border-l border-black/10 dark:border-white/10;
+}
+
+.toc-rail li[data-depth="3"] {
+  display: none;
+}
+
+.toc-rail li[data-depth="3"].open {
+  display: block;
+}
+
+.toc-rail a {
+  @apply -ml-px block border-l-2 border-transparent py-1.5 pl-4 text-[15px] leading-snug text-black/55 transition-colors duration-200 hover:text-black dark:text-white/55 dark:hover:text-white;
+}
+
+.toc-rail li[data-depth="3"] a {
+  @apply py-1 pl-7 text-sm;
+}
+
+.toc-rail a.active {
+  @apply border-black text-black dark:border-white dark:text-white;
 }
 
 /**
@@ -153,16 +387,74 @@ article img {
   @apply rotate-315;
 }
 
-.copy-cnt{
-  @apply absolute w-full;
-  top:var(--copy-btn-margin);
-}
-.copy-btn {
-  @apply  w-[30px] fixed;
-  left:calc(100% - var(--copy-btn-margin));
-  transform: translateX(-100%);
+/**
+ * CODE BLOCKS (header bar and Copy button are added by public/js/copy.js)
+ */
+.code-block {
+  @apply my-6 overflow-hidden rounded-lg border border-black/10 bg-[#24292e] dark:border-white/10;
 }
 
-.copy-svg {
-  @apply w-full aspect-square text-white opacity-70 hover:opacity-90;
+.code-block pre {
+  @apply m-0 rounded-none;
+}
+
+.code-bar {
+  @apply flex min-h-9 items-center justify-between gap-3 border-b border-white/10 bg-[#1f2428] py-1 pl-4 pr-1.5 font-sans text-xs text-white/45;
+}
+
+.code-lang {
+  @apply font-mono lowercase tracking-wide;
+}
+
+.code-copy {
+  @apply inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-white/60 transition-colors hover:bg-white/10 hover:text-white;
+}
+
+.code-copy svg {
+  @apply size-3.5;
+}
+
+.code-copy .icon-done,
+.code-copy .label-done,
+.code-copy.copied .icon-copy,
+.code-copy.copied .label-copy {
+  display: none;
+}
+
+.code-copy.copied {
+  @apply text-emerald-400;
+}
+
+.code-copy.copied .icon-done,
+.code-copy.copied .label-done {
+  display: inline;
+}
+
+/** Inline code: a quiet pill instead of backticks */
+article :not(pre) > code {
+  @apply rounded-md bg-black/[0.06] px-1.5 py-0.5 text-[0.85em] font-medium dark:bg-white/10;
+}
+
+article code::before,
+article code::after {
+  content: none;
+}
+
+/** Long names and commands in tables wrap instead of pushing the page sideways on phones */
+article :is(td, th) {
+  overflow-wrap: anywhere;
+}
+
+/** Commands in tables copy on click */
+article td > code.copyable {
+  @apply relative cursor-copy transition-colors hover:bg-black/10 dark:hover:bg-white/20;
+}
+
+article td > code.copyable.copied {
+  @apply bg-emerald-500/15 text-emerald-700 dark:text-emerald-300;
+}
+
+article td > code.copyable.copied::after {
+  content: "Copied";
+  @apply pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded bg-black px-2 py-0.5 font-sans text-xs font-normal text-white dark:bg-white dark:text-black;
 }

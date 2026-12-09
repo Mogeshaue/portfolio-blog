@@ -1,0 +1,65 @@
+name: Sync blogs from Blogs-dev
+
+# Blog posts are written in Mogeshaue/Blogs-dev. This copies its published posts
+# and diagrams into this site and commits them to main, which Vercel deploys.
+# Edit posts in Blogs-dev: changes made to them here are overwritten by the next sync.
+
+on:
+  # Sent by Blogs-dev's trigger-portfolio-sync workflow when its posts change
+  repository_dispatch:
+    types: [blog-update]
+  # Run by hand from the Actions tab
+  workflow_dispatch:
+  # Daily safety net, midnight UTC
+  schedule:
+    - cron: "0 0 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-blogs
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this site
+        uses: actions/checkout@v4
+        with:
+          path: site
+
+      - name: Check out Blogs-dev
+        uses: actions/checkout@v4
+        with:
+          repository: Mogeshaue/Blogs-dev
+          path: blogs
+
+      - name: Copy posts and diagrams
+        run: |
+          set -eu
+          # Stop if Blogs-dev has no published posts, so a bad checkout can't empty the blog.
+          if [ -z "$(find blogs/src/content/blog -maxdepth 2 -name '*.md' -not -path '*/drafts/*' -print -quit)" ]; then
+            echo "No published posts found in Blogs-dev; nothing synced."
+            exit 1
+          fi
+          # Blogs-dev is the source of truth: a post deleted there is deleted here.
+          # Anything under drafts/ is never published.
+          rsync -a --delete --exclude 'drafts/' blogs/src/content/blog/ site/src/content/blog/
+          mkdir -p blogs/public/diagrams site/public/diagrams
+          rsync -a --delete blogs/public/diagrams/ site/public/diagrams/
+
+      - name: Commit and push
+        working-directory: site
+        run: |
+          git add -A src/content/blog public/diagrams
+          if git diff --cached --quiet; then
+            echo "Blog is already up to date."
+            exit 0
+          fi
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: sync blogs from Blogs-dev"
+          git push

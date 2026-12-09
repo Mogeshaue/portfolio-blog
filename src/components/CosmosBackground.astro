@@ -1,0 +1,69 @@
+---
+/**
+ * CosmosBackground.astro
+ * Fixed, full-viewport nebula + star field behind the page content.
+ * Rendering logic lives in src/lib/cosmos.ts.
+ */
+---
+
+<div class="cosmos" data-cosmos aria-hidden="true">
+  <canvas class="cosmos-layer cosmos-nebula" data-cosmos-nebula></canvas>
+  <canvas class="cosmos-layer cosmos-stars" data-cosmos-stars></canvas>
+  <div class="cosmos-layer cosmos-dim"></div>
+</div>
+
+<style>
+  .cosmos {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background-color: #03050a;
+  }
+
+  /* Shown if WebGL is unavailable: a static approximation of the nebula. */
+  .cosmos.cosmos--no-webgl {
+    background:
+      radial-gradient(ellipse 22% 60% at 16% 55%, rgba(255, 120, 60, 0.45), transparent 70%),
+      radial-gradient(ellipse 30% 30% at 6% 92%, rgba(255, 110, 50, 0.35), transparent 70%),
+      radial-gradient(ellipse 55% 40% at 70% 25%, rgba(120, 140, 170, 0.35), transparent 70%),
+      radial-gradient(ellipse 45% 35% at 50% 60%, rgba(70, 85, 110, 0.35), transparent 70%),
+      #03050a;
+  }
+
+  .cosmos--no-webgl .cosmos-nebula {
+    display: none;
+  }
+
+  .cosmos-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Fade in once the first frame is drawn, instead of popping in. */
+  .cosmos-nebula,
+  .cosmos-stars {
+    opacity: 0;
+    transition: opacity 1.2s ease;
+  }
+
+  .cosmos--ready .cosmos-nebula,
+  .cosmos--ready .cosmos-stars {
+    opacity: 1;
+  }
+
+  .cosmos-dim {
+    background: #000;
+    opacity: var(--cosmos-dim, 0);
+  }
+</style>
+
+<script>
+  import { initCosmos } from "@lib/cosmos"
+
+  document.querySelectorAll<HTMLElement>("[data-cosmos]").forEach((el) => initCosmos(el))
+</script>

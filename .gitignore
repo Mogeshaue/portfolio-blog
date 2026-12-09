@@ -79,7 +79,9 @@ jspm_packages/
 
 # Gatsby files
 .cache/
-public
+/public/*
+# ...but keep the blog's Excalidraw diagrams so they deploy
+!/public/diagrams/
 
 # Storybook build outputs
 .out

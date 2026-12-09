@@ -3,15 +3,21 @@ import mdx from "@astrojs/mdx"
 import sitemap from "@astrojs/sitemap"
 import tailwind from "@astrojs/tailwind"
 import solidJs from "@astrojs/solid-js"
+import react from "@astrojs/react"
 import vercel from "@astrojs/vercel/serverless"
+import remarkMermaid from "./src/lib/remark-mermaid.mjs"
 
 // https://astro.build/config
 export default defineConfig({
-  site: "https://spidey.n0va.in",
+  site: "https://mogesh.me",
+  markdown: {
+    remarkPlugins: [remarkMermaid],
+  },
   integrations: [
     mdx(), 
     sitemap(), 
-    solidJs(), 
+    react({ include: ['**/ui/**', '**/canvas-reveal-effect-demo.tsx', '**/background-boxes-demo.tsx'] }),
+    solidJs({ include: ['**/components/**/*.tsx'], exclude: ['**/ui/**', '**/canvas-reveal-effect-demo.tsx', '**/background-boxes-demo.tsx'] }), 
     tailwind({ applyBaseStyles: false })
   ],
   output: "server",
